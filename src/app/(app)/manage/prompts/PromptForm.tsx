@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { savePrompt, type PromptFormState } from "./actions";
 import { InlineCreate } from "./InlineCreate";
-import { createCategoryInline, createTagInline, type InlineOption } from "./inline-actions";
+import { createCategoryInline, createTagsInline, type InlineOption } from "./inline-actions";
 
 export type PromptDefaults = {
   id: string;
@@ -158,9 +158,11 @@ export function PromptForm({
                   label="New category"
                   placeholder="Packaging"
                   create={createCategoryInline}
-                  onCreated={(item) => {
-                    setCategories((current) => [...current, item].sort(byName));
-                    setCategoryId(item.id);
+                  onCreated={(created) => {
+                    const category = created[0];
+                    if (!category) return;
+                    setCategories((current) => [...current, category].sort(byName));
+                    setCategoryId(category.id);
                   }}
                 />
               </div>
@@ -230,11 +232,18 @@ export function PromptForm({
             <div className="mt-3">
               <InlineCreate
                 label="New tag"
-                placeholder="Gift box"
-                create={createTagInline}
-                onCreated={(item) => {
-                  setTags((current) => [...current, item].sort(byName));
-                  setTagIds((current) => [...current, item.id]);
+                placeholder="for dog mom, for cat mom, gift box"
+                hint="Separate several tags with commas."
+                create={createTagsInline}
+                onCreated={(created) => {
+                  setTags((current) => {
+                    const known = new Set(current.map((tag) => tag.id));
+                    return [...current, ...created.filter((tag) => !known.has(tag.id))].sort(byName);
+                  });
+                  setTagIds((current) => {
+                    const known = new Set(current);
+                    return [...current, ...created.map((tag) => tag.id).filter((id) => !known.has(id))];
+                  });
                 }}
               />
             </div>

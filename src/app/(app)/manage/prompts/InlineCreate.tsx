@@ -11,13 +11,16 @@ import type { InlineOption, InlineResult } from "./inline-actions";
 export function InlineCreate({
   label,
   placeholder,
+  hint,
   create,
   onCreated,
 }: {
   label: string;
   placeholder: string;
+  /** Shown under the input while it is open, e.g. how to enter several names. */
+  hint?: string;
   create: (name: string) => Promise<InlineResult>;
-  onCreated: (item: InlineOption) => void;
+  onCreated: (items: InlineOption[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -35,7 +38,7 @@ export function InlineCreate({
     startTransition(async () => {
       const result = await create(name);
       if (result.ok) {
-        onCreated(result.item);
+        onCreated(result.items);
         close();
       } else {
         setError(result.error);
@@ -82,7 +85,11 @@ export function InlineCreate({
           &#10005;
         </Button>
       </div>
-      {error && <p className="mt-1.5 font-mono text-[11px] text-red-400">{error}</p>}
+      {error ? (
+        <p className="mt-1.5 font-mono text-[11px] text-red-400">{error}</p>
+      ) : (
+        hint && <p className="mt-1.5 font-mono text-[11px] text-ink-dim">{hint}</p>
+      )}
     </div>
   );
 }
