@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { hashKey } from "@/lib/api-key";
+import { authenticate, fail, markUsed } from "@/lib/api-auth";
 import {
   composePrompt,
   selectFragments,
@@ -26,30 +26,9 @@ export type ComposeResponse = {
   prompt: string;
 };
 
-function fail(status: number, error: string): NextResponse {
-  return NextResponse.json({ error }, { status });
-}
-
-/** Query string first, since that is how most no-code callers pass it. */
-function readKey(request: NextRequest): string | null {
-  const fromQuery = request.nextUrl.searchParams.get("key");
-  if (fromQuery) return fromQuery;
-
-  const header = request.headers.get("authorization");
-  if (header?.startsWith("Bearer ")) return header.slice(7).trim();
-
-  return null;
-}
-
 export async function GET(request: NextRequest) {
-  const presented = readKey(request);
-  if (!presented) return fail(401, "Missing API key");
-
-  const apiKey = await prisma.apiKey.findFirst({
-    where: { keyHash: hashKey(presented), isActive: true },
-    select: { id: true },
-  });
-  if (!apiKey) return fail(401, "Invalid or revoked API key");
+  const auth = await authenticate(request);
+  if ("response" in auth) return auth.response;
 
   const params = request.nextUrl.searchParams;
   const categorySlug = params.get("category")?.trim();
@@ -112,10 +91,7 @@ export async function GET(request: NextRequest) {
   const selected = selectFragments(fragments, tagSlugs, mode);
   const prompt = composePrompt(selected, { withTitles });
 
-  // Best effort: a failed bookkeeping write must not fail the request.
-  prisma.apiKey
-    .update({ where: { id: apiKey.id }, data: { lastUsedAt: new Date() } })
-    .catch(() => undefined);
+  markUsed(auth.keyId);
 
   if (format === "text") {
     return new NextResponse(prompt, {

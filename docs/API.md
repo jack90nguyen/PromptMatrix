@@ -4,12 +4,18 @@ Prompt Matrix giữ một kho **mảnh prompt** nhỏ. Mỗi mảnh thuộc mộ
 mang một hoặc nhiều *tag*. Khi lọc theo category + tag, hệ thống ghép các mảnh
 khớp điều kiện lại thành **một prompt hoàn chỉnh** để đưa cho AI.
 
-API chỉ có **một endpoint duy nhất, chỉ đọc**, làm đúng việc đó ngoài giao diện
-web — cho n8n, Make, Google Sheets hay một script shell.
+API có **ba endpoint, đều chỉ đọc**, làm đúng việc đó ngoài giao diện web — cho
+n8n, Make, Google Sheets hay một script shell:
+
+| Endpoint              | Việc |
+| --------------------- | ---- |
+| `GET /api/compose`    | ghép prompt theo category + tag |
+| `GET /api/categories` | liệt kê category đang có, kèm slug |
+| `GET /api/tags`       | liệt kê tag đang có, kèm slug |
 
 Host: `https://promptx.hbcommerce.co`
 
-> Endpoint này chạy đúng cùng một hàm ghép mà màn hình Composer đang dùng, nên
+> `/api/compose` chạy đúng cùng một hàm ghép mà màn hình Composer đang dùng, nên
 > kết quả API và kết quả trên web không bao giờ lệch nhau.
 
 ---
@@ -66,8 +72,64 @@ curl -H "Authorization: Bearer pm_xxxxxxxx_..." \
 - Mảnh đang **tắt** (inactive) không bao giờ ra API.
 - Thứ tự ghép theo `sortOrder`, rồi tới tên mảnh.
 
-Lấy `category` slug và `tags` slug ở đâu: mở app, vào **Categories** / **Tags**,
-slug hiện ngay cạnh tên (ví dụ `Ticket Label` → `ticket-label`).
+Lấy `category` slug và `tags` slug ở đâu: gọi `/api/categories` và `/api/tags`
+(mục 2b), hoặc mở app, vào **Categories** / **Tags**, slug hiện ngay cạnh tên
+(ví dụ `Ticket Label` → `ticket-label`).
+
+---
+
+## 2b. Liệt kê category và tag
+
+```
+GET /api/categories
+GET /api/tags
+```
+
+Chỉ nhận `key` (hoặc header `Authorization: Bearer`), không có tham số nào
+khác. Mỗi lần gọi cũng cập nhật `lastUsedAt` như `/api/compose`.
+
+### `/api/categories`
+
+Sắp theo `sortOrder` rồi tới tên — đúng thứ tự trên web.
+
+```json
+{
+  "categories": [
+    {
+      "slug": "auto-review",
+      "name": "Auto Review",
+      "description": null,
+      "promptCount": 4
+    }
+  ]
+}
+```
+
+### `/api/tags`
+
+Sắp theo tên. Tag là **global**, không gắn với category nào, nên endpoint trả
+toàn bộ tag đang có.
+
+```json
+{
+  "tags": [
+    {
+      "slug": "3d-printing-pocket-hug",
+      "name": "3D Printing Pocket Hug",
+      "promptCount": 1
+    },
+    {
+      "slug": "glass-everlasting-tulips",
+      "name": "Glass Everlasting Tulips",
+      "promptCount": 1
+    }
+  ]
+}
+```
+
+`promptCount` chỉ đếm mảnh **đang bật** — mảnh tắt không bao giờ ra API — nên
+có thể nhỏ hơn số đếm trên màn Categories / Tags của web (web đếm cả mảnh tắt).
+Tag có `promptCount: 0` chọn vào `/api/compose` sẽ không kéo thêm mảnh nào.
 
 ---
 
@@ -174,7 +236,7 @@ Lỗi luôn trả JSON dạng `{"error": "..."}`.
 | ---- | ------- | ----------- |
 | `401` | `Missing API key` | không gửi `key` và cũng không có header `Authorization` |
 | `401` | `Invalid or revoked API key` | key sai, hoặc đã bị revoke |
-| `400` | `category is required` | thiếu `category` |
+| `400` | `category is required` | thiếu `category` (chỉ `/api/compose`) |
 | `404` | `Category not found` | slug category không tồn tại |
 | `400` | `mode must be OR or AND` | `mode` sai giá trị |
 | `400` | `format must be json or text` | `format` sai giá trị |
@@ -241,5 +303,5 @@ giới hạn thì phải sửa code, hiện chưa có.
 ví dụ tag `shipping-inquiry` hiện gom 16 mảnh, ra hơn 17.000 ký tự. Nên kiểm
 `fragmentCount` và độ dài `prompt` trước khi đẩy vào model có giới hạn context.
 
-**Endpoint này nằm ngoài lớp xác thực session của web.** Nó tự kiểm API key. Ai
+**Các endpoint này nằm ngoài lớp xác thực session của web.** Nó tự kiểm API key. Ai
 biết URL + key là gọi được, không cần đăng nhập.

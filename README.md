@@ -152,14 +152,16 @@ cuối cùng.
 
 ## HTTP API
 
-Một endpoint duy nhất, chỉ đọc, ghép prompt ở ngoài giao diện web — cho n8n,
-Make, spreadsheet hay script shell:
+Ba endpoint chỉ đọc, ghép prompt ở ngoài giao diện web — cho n8n, Make,
+spreadsheet hay script shell:
 
 ```
 GET /api/compose?key=<key>&category=<slug>&tags=<slug,slug>
+GET /api/categories?key=<key>   # danh sách category + slug
+GET /api/tags?key=<key>         # danh sách tag + slug
 ```
 
-Nó chạy đúng cùng `selectFragments` / `composePrompt` mà màn Composer dùng, nên
+`/api/compose` chạy đúng cùng `selectFragments` / `composePrompt` mà màn Composer dùng, nên
 API và UI không thể lệch kết quả nhau. Key do ADMIN cấp và thu hồi ở màn **API
 keys**; DB chỉ lưu bản băm SHA-256 nên key chỉ hiện một lần và không lấy lại
 được.
@@ -260,6 +262,8 @@ dòng và **fail rõ ràng** nếu bảng đã vượt số đó.
   ghi trực tiếp vào DOM mỗi tick chứ không qua React state; đây chính là thứ giữ
   cho vài trăm node vẫn 60fps.
 - `src/lib/api-key.ts` — sinh key và băm key.
+- `src/lib/api-auth.ts` — đọc key từ query / header, kiểm DB, ghi `lastUsedAt`.
+  Mọi route dưới `/api` (trừ `health`) đi qua đây.
 - `src/proxy.ts` — lớp chặn session. Lưu ý `/api` **nằm ngoài** matcher của nó,
   nên bất kỳ route nào thêm dưới `/api` đều phải tự xác thực.
 
